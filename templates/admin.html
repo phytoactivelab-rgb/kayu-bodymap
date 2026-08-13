@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - ผลแบบสอบถาม KAYU Cream Body Map</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .admin-page-container {
+            width: 100%;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .login-card {
+            max-width: 400px;
+            margin: 80px auto;
+            background: #ffffff;
+            padding: 32px 24px;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            text-align: center;
+        }
+
+        .login-card h2 {
+            font-size: 1.3rem;
+            color: var(--primary);
+            margin-bottom: 8px;
+        }
+
+        .login-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        .btn-admin-login {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 12px;
+        }
+
+        .heatmap-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .heatmap-view-box {
+            position: relative;
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            text-align: center;
+        }
+
+        .heatmap-dot {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: rgba(225, 29, 72, 0.55);
+            box-shadow: 0 0 8px rgba(225, 29, 72, 0.9);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        .progress-bar-container {
+            background: #e2e8f0;
+            border-radius: 50px;
+            height: 12px;
+            width: 100%;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 50px;
+            transition: width 0.4s ease;
+        }
+
+        .stat-grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 640px) {
+            .stat-grid-2col, .heatmap-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ADMIN LOGIN MODAL / SCREEN -->
+    <div id="admin-login-wrapper" class="admin-page-container">
+        <div class="login-card">
+            <div style="font-size: 2.5rem; margin-bottom: 12px;">🔒</div>
+            <h2>เข้าสู่ระบบผู้ดูแลระบบ (Admin)</h2>
+            <p>กรุณากรอกรหัสผ่านเพื่อเข้าดูผลลัพธ์แบบสอบถาม</p>
+            <form id="admin-login-form">
+                <div class="form-group">
+                    <input type="password" id="admin-password-input" class="form-control" placeholder="รหัสผ่าน (Password)" required autofocus>
+                </div>
+                <button type="submit" class="btn-admin-login">เข้าสู่ระบบ</button>
+            </form>
+            <div style="margin-top: 16px;">
+                <a href="/" style="font-size: 0.85rem; color: var(--text-muted); text-decoration: none;">← กลับไปหน้าแบบสอบถาม</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD CONTENT (HIDDEN BY DEFAULT UNTIL AUTH) -->
+    <div id="admin-dashboard-wrapper" class="admin-page-container" style="display: none;">
+        
+        <!-- HEADER BAR -->
+        <header class="admin-header">
+            <div>
+                <h1 class="admin-title">📊 รายงานผลแบบสอบถาม KAYU Cream</h1>
+                <p style="font-size:0.88rem; color:var(--text-muted)">สรุปผลคำตอบ และแผนที่ตำแหน่งคัน (Body Map Heatmap)</p>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <button id="btn-export-csv" class="btn-export">📥 Export CSV</button>
+                <button id="btn-reset-data" class="btn-reset">🗑️ ล้างข้อมูลทั้งหมด</button>
+                <button id="btn-admin-logout" class="btn-toggle" style="background:#e2e8f0; color:var(--text-main);">ออกจากระบบ</button>
+            </div>
+        </header>
+
+        <!-- STAT OVERVIEW CARDS -->
+        <div class="stats-overview-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="stat-total-count">0</div>
+                <div class="stat-label">จำนวนผู้ตอบแบบสอบถามทั้งหมด (คน)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-total-pins">0</div>
+                <div class="stat-label">จำนวนจุดที่ปักหมุดคันรวม (จุด)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-top-gender">-</div>
+                <div class="stat-label">กลุ่มเพศตอบมากที่สุด</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-top-age">-</div>
+                <div class="stat-label">ช่วงอายุตอบมากที่สุด</div>
+            </div>
+        </div>
+
+        <!-- AGGREGATE BODY MAP HEATMAP -->
+        <div class="heatmap-card">
+            <div class="section-title">
+                <span>📍 แผนที่ตำแหน่งอาการคันรวม (Aggregate Body Heatmap)</span>
+            </div>
+            <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:16px; text-align:center;">
+                แสดงจุดสีแดงจำลองความหนาแน่นของผู้ที่มีอาการคันจากคำตอบทั้งหมด
+            </p>
+
+            <div class="heatmap-container">
+                <div class="heatmap-view-box">
+                    <div class="view-label"><span class="dot-front"></span> ด้านหน้า (Front View)</div>
+                    <div class="silhouette-container" id="admin-sil-front">
+                        <div id="admin-svg-front"></div>
+                        <div class="pin-overlay" id="admin-heatmap-front"></div>
+                    </div>
+                </div>
+
+                <div class="heatmap-view-box">
+                    <div class="view-label"><span class="dot-back"></span> ด้านหลัง (Back View)</div>
+                    <div class="silhouette-container" id="admin-sil-back">
+                        <div id="admin-svg-back"></div>
+                        <div class="pin-overlay" id="admin-heatmap-back"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DEMOGRAPHIC BREAKDOWN -->
+        <div class="stat-grid-2col">
+            <!-- GENDER BREAKDOWN -->
+            <div class="form-card">
+                <div class="section-title"><span>👥 สัดส่วนตามเพศ</span></div>
+                <div id="gender-breakdown-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+            </div>
+
+            <!-- AGE BREAKDOWN -->
+            <div class="form-card">
+                <div class="section-title"><span>🎂 สัดส่วนตามช่วงอายุ</span></div>
+                <div id="age-breakdown-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+            </div>
+        </div>
+
+        <!-- RESPONSES TABLE -->
+        <div class="table-card">
+            <div class="section-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+                <span>📋 รายชื่อผู้ตอบแบบสอบถามและจุดที่คัน</span>
+                <input type="text" id="table-search-input" class="form-control" placeholder="🔍 ค้นหาชื่อ หรือ อีเมล..." style="width: 240px; font-size:0.85rem; padding:6px 12px;">
+            </div>
+
+            <table class="response-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>ชื่อ/ชื่อเล่น</th>
+                        <th>อีเมล</th>
+                        <th>เพศ</th>
+                        <th>ช่วงอายุ</th>
+                        <th>จำนวนจุดที่คัน</th>
+                        <th>รายละเอียดจุดคัน</th>
+                        <th>วันที่ตอบ</th>
+                    </tr>
+                </thead>
+                <tbody id="response-table-body">
+                    <tr><td colspan="8" style="text-align:center; color:var(--text-muted)">กำลังโหลดข้อมูล...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div style="margin-top: 24px; text-align: center;">
+            <a href="/" style="font-size: 0.9rem; color: var(--primary); text-decoration: none;">← กลับสู่หน้าหลักแบบสอบถาม</a>
+        </div>
+
+    </div>
+
+    <!-- SCRIPTS -->
+    <script src="/static/js/bodymap.js"></script>
+    <script src="/static/js/admin.js"></script>
+</body>
+</html>
